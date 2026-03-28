@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Bank Queue System</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #1f2d3d;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: white;
+            font-size: 18px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h2 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+
+        textarea {
+            resize: none;
+            height: 80px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 12px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(to right, #27ae60, #2ecc71);
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .danger {
+            background: linear-gradient(to right, #e74c3c, #c0392b);
+        }
+
+        .search-btn {
+            background: linear-gradient(to right, #3498db, #2980b9);
+        }
+
+        .result {
+            margin-top: 20px;
+            background: #f3f8ff;
+            border-left: 5px solid #3498db;
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .queue-item {
+            background: #f9f9f9;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border-left: 5px solid #2ecc71;
+        }
+
+        .admin-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .admin-link a {
+            text-decoration: none;
+            background: #2c3e50;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 10px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏦 Smart Queueless Bank System</h1>
+    <p class="subtitle">Open a bank account without standing in long queues</p>
+
+    <div class="grid">
+        <div class="card">
+            <h2>📋 Account Creation Form</h2>
+
+            <input type="text" id="fullName" placeholder="Full Name">
+            <input type="text" id="phone" placeholder="Phone Number">
+            <input type="email" id="email" placeholder="Email Address">
+
+            <select id="accountType">
+                <option value="">Select Account Type</option>
+                <option>Savings Account</option>
+                <option>Current Account</option>
+                <option>Salary Account</option>
+                <option>Student Account</option>
+            </select>
+
+            <select id="bankName">
+                <option value="">Select Bank</option>
+                <option>State Bank of India</option>
+                <option>Canara Bank</option>
+                <option>HDFC Bank</option>
+                <option>ICICI Bank</option>
+            </select>
+
+            <input type="text" id="place" placeholder="Enter Place / City (Example: Hassan, Mangalore, Bangalore)">
+
+            <label><strong>Date of Birth</strong></label>
+            <input type="date" id="dob">
+
+            <select id="priorityRequest" onchange="togglePriorityFields()">
+                <option value="No">Normal Token</option>
+                <option value="Yes">Request Priority</option>
+            </select>
+
+            <div id="priorityFields" class="hidden">
+                <label><strong>Reason for Priority</strong></label>
+                <textarea id="priorityReason" placeholder="Enter reason (Senior Citizen / Medical Emergency / Disability / Urgent Case)"></textarea>
+            </div>
+
+            <label><strong>Visit Date</strong></label>
+            <input type="date" id="visitDate">
+
+            <button onclick="createAccount()">Create Account & Get Token</button>
+
+            <div id="result" class="result"></div>
+        </div>
+
+        <div class="card">
+            <h2>⏳ Live Queue Status</h2>
+            <div id="liveQueue">Loading queue...</div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>🔍 Search Token</h2>
+            <input type="text" id="searchToken" placeholder="Enter Token Number (Example: A101)">
+            <button class="search-btn" onclick="searchToken()">Search Token</button>
+            <div id="searchResult" class="result"></div>
+        </div>
+
+        <div class="card">
+            <h2>❌ Cancel Token</h2>
+            <input type="text" id="cancelToken" placeholder="Enter Token Number to Cancel">
+            <button class="danger" onclick="cancelToken()">Cancel Token</button>
+            <div id="cancelResult" class="result"></div>
+        </div>
+    </div>
+
+    <div class="admin-link">
+        <a href="admin.html">Open Admin Panel</a>
+    </div>
+</div>
+
+<script>
+const today = new Date().toISOString().split("T")[0];
+document.getElementById("visitDate").setAttribute("min", today);
+
+function togglePriorityFields() {
+    const priorityRequest = document.getElementById("priorityRequest").value;
+    const priorityFields = document.getElementById("priorityFields");
+
+    if (priorityRequest === "Yes") {
+        priorityFields.classList.remove("hidden");
+    } else {
+        priorityFields.classList.add("hidden");
+    }
+}
+
+async function createAccount() {
+    const fullName = document.getElementById("fullName").value;
+    const phone = document.getElementById("phone").value;
+    const email = document.getElementById("email").value;
+    const accountType = document.getElementById("accountType").value;
+    const bankName = document.getElementById("bankName").value;
+    const place = document.getElementById("place").value;
+    const dob = document.getElementById("dob").value;
+    const visitDate = document.getElementById("visitDate").value;
+    const priorityRequest = document.getElementById("priorityRequest").value;
+    const priorityReason = document.getElementById("priorityReason").value;
+
+    if (!fullName || !phone || !email || !accountType || !bankName || !place || !dob || !visitDate) {
+        alert("Please fill all required fields");
+        return;
+    }
+
+    if (priorityRequest === "Yes" && !priorityReason) {
+        alert("Please enter Priority Reason");
+        return;
+    }
+
+    const res = await fetch("/create-account", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            fullName,
+            phone,
+            email,
+            accountType,
+            bankName,
+            place,
+            dob,
+            visitDate,
+            priorityRequest,
+            priorityReason
+        })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+        document.getElementById("result").innerHTML = `<p>❌ ${data.message}</p>`;
+        return;
+    }
+
+    document.getElementById("result").innerHTML = `
+        <h3>✅ Account Request Created Successfully</h3>
+        <p><strong>Customer ID:</strong> ${data.customer.customerId}</p>
+        <p><strong>Token Number:</strong> ${data.customer.token}</p>
+        <p><strong>Status:</strong> ${data.customer.status}</p>
+        <p><strong>Bank:</strong> ${data.customer.bankName}</p>
+        <p><strong>Place:</strong> ${data.customer.place}</p>
+        <p><strong>Visit Date:</strong> ${data.customer.visitDate}</p>
+        <p><strong>Date of Birth:</strong> ${data.customer.dob}</p>
+        <p><strong>Age:</strong> ${data.customer.age}</p>
+        <p><strong>People Before You:</strong> ${data.customer.peopleBefore}</p>
+        <p><strong>Estimated Waiting Time:</strong> ${data.customer.estimatedTime} minutes</p>
+        <p><strong>Priority Request:</strong> ${data.customer.priorityRequest}</p>
+        <p><strong>Priority Status:</strong> ${data.customer.priorityStatus}</p>
+        <p><strong>Reason:</strong> ${data.customer.priorityReason || "Not Requested"}</p>
+    `;
+
+    loadQueue();
+}
+
+async function loadQueue() {
+    const res = await fetch("/queue");
+    const data = await res.json();
+
+    let html = "";
+
+    if (data.currentToken) {
+        html += `
+            <div class="queue-item">
+                <strong>🔔 Current Active Token:</strong> ${data.currentToken.token} - ${data.currentToken.fullName}<br>
+                Bank: ${data.currentToken.bankName}<br>
+                Place: ${data.currentToken.place}<br>
+                Visit Date: ${data.currentToken.visitDate}
+            </div>
+        `;
+    }
+
+    if (data.queue.length === 0) {
+        html += `<p>No customers waiting in queue.</p>`;
+    } else {
+        data.queue.forEach((customer, index) => {
+            html += `
+                <div class="queue-item">
+                    <strong>${customer.token}</strong> - ${customer.fullName}<br>
+                    Account Type: ${customer.accountType}<br>
+                    Bank: ${customer.bankName}<br>
+                    Place: ${customer.place}<br>
+                    Visit Date: ${customer.visitDate}<br>
+                    Age: ${customer.age}<br>
+                    Priority Status: ${customer.priorityStatus}<br>
+                    Status: ${customer.status}<br>
+                    Position: ${index + 1}<br>
+                    Estimated Time: ${customer.estimatedTime} min
+                </div>
+            `;
+        });
+    }
+
+    document.getElementById("liveQueue").innerHTML = html;
+}
+
+async function searchToken() {
+    const token = document.getElementById("searchToken").value;
+
+    if (!token) {
+        alert("Enter token number");
+        return;
+    }
+
+    const res = await fetch("/search/" + token);
+    const data = await res.json();
+
+    if (!data.found) {
+        document.getElementById("searchResult").innerHTML = `<p>❌ ${data.message}</p>`;
+        return;
+    }
+
+    document.getElementById("searchResult").innerHTML = `
+        <h3>✅ Token Found</h3>
+        <p><strong>Token:</strong> ${data.customer.token}</p>
+        <p><strong>Name:</strong> ${data.customer.fullName}</p>
+        <p><strong>Bank:</strong> ${data.customer.bankName}</p>
+        <p><strong>Place:</strong> ${data.customer.place}</p>
+        <p><strong>Visit Date:</strong> ${data.customer.visitDate}</p>
+        <p><strong>Date of Birth:</strong> ${data.customer.dob}</p>
+        <p><strong>Age:</strong> ${data.customer.age}</p>
+        <p><strong>Status:</strong> ${data.customer.status}</p>
+        <p><strong>Priority Status:</strong> ${data.customer.priorityStatus}</p>
+        <p><strong>Reason:</strong> ${data.customer.priorityReason || "Not Requested"}</p>
+        <p><strong>People Before:</strong> ${data.customer.peopleBefore ?? 0}</p>
+        <p><strong>Estimated Time:</strong> ${data.customer.estimatedTime ?? 0} min</p>
+        <p><strong>Message:</strong> ${data.message}</p>
+    `;
+}
+
+async function cancelToken() {
+    const token = document.getElementById("cancelToken").value;
+
+    if (!token) {
+        alert("Enter token number");
+        return;
+    }
+
+    const res = await fetch("/cancel/" + token, {
+        method: "POST"
+    });
+
+    const data = await res.json();
+
+    document.getElementById("cancelResult").innerHTML = `<p>${data.message}</p>`;
+    loadQueue();
+}
+
+loadQueue();
+setInterval(loadQueue, 3000);
+</script>
+
+</body>
+</html>

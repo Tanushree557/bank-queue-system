@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Panel</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: #1f2d3d;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 12px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(to right, #e67e22, #f39c12);
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .danger {
+            background: linear-gradient(to right, #e74c3c, #c0392b);
+        }
+
+        .approve {
+            background: linear-gradient(to right, #27ae60, #2ecc71);
+            margin-top: 10px;
+        }
+
+        .result {
+            margin-top: 20px;
+            background: #f3f8ff;
+            border-left: 5px solid #3498db;
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .queue-item {
+            background: #f9f9f9;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border-left: 5px solid #2ecc71;
+        }
+
+        .back-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .back-link a {
+            text-decoration: none;
+            background: #2c3e50;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>👨‍💼 Bank Admin Panel</h1>
+
+    <div class="card">
+        <button onclick="callNext()">Call Next Token</button>
+        <button class="danger" onclick="clearQueue()">Clear Queue</button>
+        <div id="adminResult" class="result"></div>
+    </div>
+
+    <div class="card">
+        <h2>📋 Current Queue (Sorted by Visit Date)</h2>
+        <div id="adminQueue"></div>
+    </div>
+
+    <div class="back-link">
+        <a href="index.html">Back to User Page</a>
+    </div>
+</div>
+
+<script>
+async function callNext() {
+    const res = await fetch("/next", {
+        method: "POST"
+    });
+
+    const data = await res.json();
+
+    let alertHtml = "";
+
+    if (data.alerts && data.alerts.length > 0) {
+        alertHtml += "<h4>📩 Alerts Sent:</h4>";
+        data.alerts.forEach(alert => {
+            alertHtml += `<p><strong>${alert.type}:</strong> ${alert.phone} → ${alert.message}</p>`;
+        });
+    }
+
+    let activeHtml = "";
+    if (data.activeMessage) {
+        activeHtml = `<p><strong>📢 Active Token Alert:</strong> ${data.activeMessage.phone} → ${data.activeMessage.message}</p>`;
+    }
+
+    document.getElementById("adminResult").innerHTML = `
+        <h3>${data.message}</h3>
+        ${data.currentToken ? `<p><strong>Current Token:</strong> ${data.currentToken.token} - ${data.currentToken.fullName}</p>` : ""}
+        ${activeHtml}
+        ${alertHtml}
+    `;
+
+    loadAdminQueue();
+}
+
+async function clearQueue() {
+    const res = await fetch("/clear-queue", {
+        method: "POST"
+    });
+
+    const data = await res.json();
+    document.getElementById("adminResult").innerHTML = `<h3>${data.message}</h3>`;
+    loadAdminQueue();
+}
+
+async function approvePriority(token) {
+    const res = await fetch("/approve-priority/" + token, {
+        method: "POST"
+    });
+
+    const data = await res.json();
+
+    document.getElementById("adminResult").innerHTML = `<h3>${data.message}</h3>`;
+    loadAdminQueue();
+}
+
+async function loadAdminQueue() {
+    const res = await fetch("/queue");
+    const data = await res.json();
+
+    let html = "";
+
+    if (data.currentToken) {
+        html += `
+            <div class="queue-item">
+                <strong>Current Active Token:</strong> ${data.currentToken.token} - ${data.currentToken.fullName}<br>
+                Bank: ${data.currentToken.bankName}<br>
+                Place: ${data.currentToken.place}<br>
+                Visit Date: ${data.currentToken.visitDate}
+            </div>
+        `;
+    }
+
+    if (data.queue.length === 0) {
+        html += `<p>No customers in queue.</p>`;
+    } else {
+        data.queue.forEach(customer => {
+            html += `
+                <div class="queue-item">
+                    <strong>${customer.token}</strong> - ${customer.fullName}<br>
+                    Phone: ${customer.phone}<br>
+                    Account Type: ${customer.accountType}<br>
+                    Bank: ${customer.bankName}<br>
+                    Place: ${customer.place}<br>
+                    Visit Date: ${customer.visitDate}<br>
+                    DOB: ${customer.dob}<br>
+                    Age: ${customer.age}<br>
+                    Reason: ${customer.priorityReason || "Not Requested"}<br>
+                    Priority Request: ${customer.priorityRequest}<br>
+                    Priority Status: ${customer.priorityStatus}<br>
+                    Status: ${customer.status}<br>
+                    Position: ${customer.peopleBefore + 1}<br>
+                    Estimated Time: ${customer.estimatedTime} min
+                    ${
+                        customer.priorityRequest === "Yes" && !customer.priorityApproved
+                        ? `<button class="approve" onclick="approvePriority('${customer.token}')">Approve Priority</button>`
+                        : ""
+                    }
+                </div>
+            `;
+        });
+    }
+
+    document.getElementById("adminQueue").innerHTML = html;
+}
+
+loadAdminQueue();
+setInterval(loadAdminQueue, 3000);
+</script>
+
+</body>
+</html>
